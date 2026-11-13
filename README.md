@@ -27,7 +27,8 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
     through the dry land around the fat cross, for the next cities.
   - Production is 3–4 tiles: hills plus mine resources. On Normal and Strong, bare hills
     beyond that are flattened.
-  - There are 2–3 food resources, on flat land only.
+  - There are 1–2 food resources, on flat land only: always one good one (corn, wheat,
+    rice or pig), sometimes one more. Any beyond two leave the fat cross.
   - Flat plains without a resource become grassland. No tile is left bare: the rest
     get forest.
     There are some flood plains too (at most 7).
@@ -38,9 +39,18 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
   - More food for cities 4–6.
   - No more than 2 of the same resource are placed within 8 plots, so the food varies.
   - Rice goes next to fresh water (a river or a lake), except 1 time in 4.
-- **Close by, outside the capital's fat cross** (for city 2 or 3): copper or horses,
-  iron, 1–2 early happiness resources (ivory, fur, gold, gems, silver) and stone or
-  marble on a hill. They go in the directions that have the fewest resources.
+- **Close by, outside the capital's fat cross** (for city 2 or 3): 1–2 early happiness
+  resources (ivory, fur, gold, gems, silver). Copper or horses, iron and stone or
+  marble on a hill are likely but not certain: on Strong about 2 in 3 for copper or
+  horses, 1 in 2 for iron and less than 1 in 2 for stone or marble, when none is
+  there yet. They go in the directions that have the fewest resources.
+- **Further out** (6, 9 or 11 plots for Light, Normal, Strong):
+  - Most plains without a resource become grassland, or flood plains by a river where
+    there isn't much food or flood plains already.
+  - Most bare tundra gets forest, and forest on tundra or snow is drawn snowy.
+  - A little more forest grows, in clumps, away from rivers.
+  - Forests are added the way the map scripts add them, so they look the same as the
+    map's own.
 - **No peaks or plain desert** within 5, 6 or 8 plots (Light, Normal, Strong) or near the
   city sites: peaks become hills and desert becomes plains or grassland. Desert with an
   oasis or flood plains is kept. A resource on desert that also grows on plains (iron,

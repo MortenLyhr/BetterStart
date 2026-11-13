@@ -60,7 +60,17 @@ SEA_SITE_RADIUS = 8
 P_DRY_RICE = 25                 # rice away from fresh water, percent of the time
 P_GRASS_CAPITAL = (0, 0, 70, 100)  # flat plains without a resource in the capital become grassland
 NEW_FLOOD_PLAINS = ((0, 0), (0, 0), (0, 2), (1, 3))
-FOOD_CAPITAL = ((0, 0), (1, 2), (2, 2), (2, 3))
+FOOD_CAPITAL = ((0, 0), (1, 1), (1, 2), (1, 2))  # one good food, sometimes one more good or medium
+CAPITAL_FOOD_MAX = 2            # more than this leaves the capital's fat cross (Normal and Strong)
+P_COPPER_HORSE = (0, 35, 55, 65)  # strategic resources close by are likely, never certain
+P_IRON = (0, 25, 45, 55)
+P_STONE_MARBLE = (0, 25, 35, 45)
+WIDE_RADIUS = (0, 6, 9, 11)      # how far out plains, tundra and forests are touched up
+P_RIVER_PLAINS = (0, 40, 75, 90)  # plains by a river become grassland or flood plains
+P_DRY_PLAINS = (0, 25, 45, 60)    # plains away from rivers become grassland
+P_TUNDRA_FOREST = (0, 40, 65, 80)  # bare tundra gets (snowy) forest
+P_FOREST_SPRINKLE = (0, 5, 8, 12)  # some more forest out there, more next to forest
+FOREST_SNOWY = 2                   # the snowy one of the forest's three art varieties
 MAX_FLOOD_PLAINS = 7
 MAX_SAME_BONUS = 2  # of one resource within VARIETY_RADIUS of the capital, placed ones included
 VARIETY_RADIUS = 8
@@ -226,6 +236,7 @@ class Shaper:
 		self.IVORY = info("BONUS_IVORY")
 		self.RICE = info("BONUS_RICE")
 		self.SEAFOOD = self.bonuses(("BONUS_FISH", "BONUS_CLAM", "BONUS_CRAB"))
+		self.GOOD_FOOD = self.bonuses(("BONUS_CORN", "BONUS_WHEAT", "BONUS_RICE", "BONUS_PIG"))
 		# not for the capital's fat cross: elephants (unless the capital sits on them), the
 		# calendar resources and those of later eras
 		self.MOVE_OUT = self.bonuses(("BONUS_IVORY", "BONUS_DYE", "BONUS_SILK", "BONUS_SPICES", "BONUS_SUGAR",
@@ -380,6 +391,7 @@ class Shaper:
 		self.placeResources()
 		self.shapeFloodPlains()
 		self.coverBareTiles()
+		self.shapeSurroundings()
 		self.moveUnits()
 		self.finish()
 
@@ -947,7 +959,7 @@ class Shaper:
 				if p.getTerrainType() == self.DESERT:
 					p.setTerrainType(self.PLAINS, True, True)
 				if self.chance(40) and p.canHaveFeature(self.FOREST):
-					p.setFeatureType(self.FOREST, 0)
+					self.addForest(p)
 				self.count("peaks")
 			elif self.isPlainDesert(p):
 				if p.isHills() or self.chance(60):
@@ -960,6 +972,14 @@ class Shaper:
 				# a resource on desert that also grows on plains (iron, stone, gold, ...)
 				p.setTerrainType(self.PLAINS, True, True)
 				self.count("desert")
+
+	def addForest(self, p):
+		"Forest as the map scripts grow it (its look by latitude), snowy on tundra and snow."
+		t = p.getTerrainType()
+		if t == self.TUNDRA or t == self.SNOW:
+			p.setFeatureType(self.FOREST, FOREST_SNOWY)
+		else:
+			p.setFeatureType(self.FOREST, -1)
 
 	def isGrassOrPlains(self, p):
 		t = p.getTerrainType()
@@ -1031,7 +1051,7 @@ class Shaper:
 		if self.level >= LEVEL_NORMAL:
 			for p in plots:
 				if p.getFeatureType() == self.JUNGLE and p.getBonusType(-1) == -1 and self.chance(50):
-					p.setFeatureType(self.FOREST, 0)
+					self.addForest(p)
 					self.count("forests")
 		# flat plains without a resource (forested or not) become grassland
 		for p in plots:
@@ -1049,8 +1069,71 @@ class Shaper:
 					p.setTerrainType(self.GRASS, True, True)
 					self.count("grassland")
 			elif p.canHaveFeature(self.FOREST):
-				p.setFeatureType(self.FOREST, 0)
+				self.addForest(p)
 				self.count("forests")
+
+	def shapeSurroundings(self):
+		"Further out: plains by rivers become grassland or flood plains, tundra gets snowy forest, some forest."
+		plots = []
+		for p in self.around(self.cx, self.cy, WIDE_RADIUS[self.level]):
+			if self.capitalBFC.has_key(self.key(p)) or self.siteKeys.has_key(self.key(p)):
+				continue
+			if p.isWater() or p.isPeak() or not self.isFree(p):
+				continue
+			plots.append(p)
+		for p in plots:
+			t = p.getTerrainType()
+			f = p.getFeatureType()
+			if f == self.FOREST and (t == self.TUNDRA or t == self.SNOW):
+				if p.getFeatureVariety() != FOREST_SNOWY:
+					p.setFeatureType(self.FOREST, FOREST_SNOWY)
+				continue
+			if f != -1 or p.getBonusType(-1) != -1:
+				continue
+			if t == self.TUNDRA:
+				if self.chance(P_TUNDRA_FOREST[self.level]) and p.canHaveFeature(self.FOREST):
+					self.addForest(p)
+					self.count("forests")
+				continue
+			if t == self.PLAINS and p.isFlatlands():
+				river = self.hasRiverEdge(p)
+				if river:
+					percent = P_RIVER_PLAINS[self.level]
+				else:
+					percent = P_DRY_PLAINS[self.level]
+				if not self.chance(percent):
+					continue
+				if river and self.chance(35) and self.floodPlainsFit(p):
+					p.setTerrainType(self.DESERT, True, True)
+					if p.canHaveFeature(self.FLOOD_PLAINS):
+						p.setFeatureType(self.FLOOD_PLAINS, -1)
+						self.count("flood plains")
+						continue
+					p.setTerrainType(self.PLAINS, True, True)
+				p.setTerrainType(self.GRASS, True, True)
+				self.count("grassland")
+		# some more forest, in clumps, away from rivers
+		for p in plots:
+			if p.getFeatureType() != -1 or p.getBonusType(-1) != -1 or not self.isGrassOrPlains(p):
+				continue
+			if self.hasRiverEdge(p) or not p.canHaveFeature(self.FOREST):
+				continue
+			percent = P_FOREST_SPRINKLE[self.level]
+			for q in self.around(p.getX(), p.getY(), 1):
+				if q.getFeatureType() == self.FOREST:
+					percent += 6
+					break
+			if self.chance(percent):
+				self.addForest(p)
+				self.count("forests")
+
+	def floodPlainsFit(self, p):
+		"Not where food or flood plains are already plenty."
+		plenty = 0
+		for q in self.around(p.getX(), p.getY(), 2):
+			if q.getFeatureType() == self.FLOOD_PLAINS or q.getBonusType(-1) in self.FOOD:
+				plenty += 1
+		return plenty < 3
 
 	def shapeFloodPlains(self):
 		# desert along a river floods, as the map scripts do it
@@ -1216,7 +1299,12 @@ class Shaper:
 		if p.getTerrainType() != t:
 			p.setTerrainType(t, True, True)
 		if p.getFeatureType() != f:
-			p.setFeatureType(f, 0)
+			if f == self.FOREST:
+				self.addForest(p)
+			elif f == -1:
+				p.setFeatureType(-1, 0)
+			else:
+				p.setFeatureType(f, -1)
 		if p.getBonusType(-1) == -1 and self.bonusFits(b, p, p.getTerrainType(), p.getPlotType(), p.getFeatureType(), True):
 			p.setBonusType(b)
 			self.count(what)
@@ -1224,6 +1312,31 @@ class Shaper:
 			return p
 		self.note("%s did not fit at %d,%d" % (gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
 		return None
+
+	def trimCapitalFood(self):
+		"No more than two food resources in the capital's fat cross: the weakest leave it."
+		if self.level < LEVEL_NORMAL:
+			return
+		food = []
+		for p in self.capitalBFCPlots():
+			b = p.getBonusType(-1)
+			if b in self.LAND_FOOD:
+				rank = 1
+				if b in self.GOOD_FOOD:
+					rank = 0
+				food.append((rank, self.rand(10), p))
+		if len(food) <= CAPITAL_FOOD_MAX:
+			return
+		food.sort()
+		ring = []
+		for q in self.around(self.cx, self.cy, 6):
+			if not self.capitalBFC.has_key(self.key(q)) and self.pdist(q, self.capital) >= 3:
+				ring.append(q)
+		for rank, r, p in food[CAPITAL_FOOD_MAX:]:
+			b = p.getBonusType(-1)
+			p.setBonusType(-1)
+			if self.place([b], ring, "moved out", near=p, ignoreVariety=True, changeHills=False) is None:
+				self.note("%s at %d,%d removed (too much food in the capital)" % (gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
 
 	def placeSeafood(self, water):
 		counts = self.bonusCounts()
@@ -1276,13 +1389,23 @@ class Shaper:
 					break
 
 		# food in the capital's fat cross
+		self.trimCapitalFood()
 		target = self.between(FOOD_CAPITAL[self.level])
 		have = self.countIn(self.fatCross(self.cx, self.cy), self.FOOD)
-		while have < target:
+		haveGood = self.countIn(self.fatCross(self.cx, self.cy), self.GOOD_FOOD)
+		while have < target or haveGood == 0:
 			if self.chance(pGoal + 10):
-				# flat land only: a pig or sheep hill would be one production tile too many
-				self.place(self.LAND_FOOD, capitalPlots, "food", changeHills=False, flatOnly=True)
+				# the first is a good one; flat land only: a pig or sheep hill would be one
+				# production tile too many
+				kinds = self.LAND_FOOD
+				if haveGood == 0:
+					kinds = self.GOOD_FOOD
+				if self.place(kinds, capitalPlots, "food", changeHills=False, flatOnly=True) is not None:
+					haveGood += 1
 			have += 1
+			if have >= target and haveGood == 0:
+				haveGood = -1  # one try for a good one only
+		self.trimCapitalFood()
 
 		# food for cities 2 to 6. A coastal city 2 is the high-food (National Epic) site, with
 		# seafood; without one, one of cities 2 and 3 gets extra food on land.
@@ -1332,10 +1455,10 @@ class Shaper:
 			near5.append(p)
 
 		# copper or horse close
-		if self.countIn(self.around(self.cx, self.cy, 4), self.COPPER_HORSE) == 0 and self.chance(pGoal):
+		if self.countIn(self.around(self.cx, self.cy, 4), self.COPPER_HORSE) == 0 and self.chance(P_COPPER_HORSE[self.level]):
 			self.place(self.shuffled(self.COPPER_HORSE)[:1] + self.COPPER_HORSE, near4, "resources", spread=True)
 		# iron close
-		if self.countIn(self.around(self.cx, self.cy, 6), self.IRON) == 0 and self.chance(pGoal - 10):
+		if self.countIn(self.around(self.cx, self.cy, 6), self.IRON) == 0 and self.chance(P_IRON[self.level]):
 			self.place(self.IRON, near5, "resources", spread=True)
 		# one or two early happiness resources
 		target = 1
@@ -1351,7 +1474,7 @@ class Shaper:
 		for p in self.around(self.cx, self.cy, 4):
 			if p.getBonusType(-1) in self.STONE_MARBLE and p.isHills():
 				haveStone = True
-		if not haveStone and self.chance(pGoal - 5):
+		if not haveStone and self.chance(P_STONE_MARBLE[self.level]):
 			self.place(self.shuffled(self.STONE_MARBLE), near4, "resources", True, spread=True)
 
 	## units, sight and the map
