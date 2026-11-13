@@ -1087,7 +1087,7 @@ class Shaper:
 	## resources
 
 	def bonusFits(self, b, p, terrain, plotType, feature, bIgnoreLatitude):
-		"CvPlot::canHaveBonus for the plot as it would be after a change."
+		"CvPlot::canHaveBonus for the plot as it would be after a change (river side allowed)."
 		bi = gc.getBonusInfo(b)
 		if plotType == PlotTypes.PLOT_PEAK or plotType == PlotTypes.PLOT_OCEAN:
 			return False
@@ -1101,8 +1101,9 @@ class Shaper:
 				return False
 		elif not bi.isFlatlands():
 			return False
-		if bi.isNoRiverSide() and p.isRiverSide():
-			return False
+		# bNoRiverSide is left out on purpose: it only keeps the map generator from putting
+		# corn, rice, cows, iron, ... by rivers. In play they work there as anywhere, and the
+		# World Builder places them so too.
 		if bi.getMinAreaSize() != -1 and p.area().getNumTiles() < bi.getMinAreaSize():
 			return False
 		if not bIgnoreLatitude:
@@ -1216,7 +1217,7 @@ class Shaper:
 			p.setTerrainType(t, True, True)
 		if p.getFeatureType() != f:
 			p.setFeatureType(f, 0)
-		if p.canHaveBonus(b, True):
+		if p.getBonusType(-1) == -1 and self.bonusFits(b, p, p.getTerrainType(), p.getPlotType(), p.getFeatureType(), True):
 			p.setBonusType(b)
 			self.count(what)
 			self.note("%s: %s at %d,%d" % (what, gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
@@ -1266,7 +1267,9 @@ class Shaper:
 		# the capital's own tile
 		if self.capital.getBonusType(-1) == -1 and self.chance(P_CENTER_BONUS[self.level]):
 			for b in self.shuffled(self.CENTER):
-				if self.capital.canHaveBonus(b, self.level >= LEVEL_STRONG):
+				c = self.capital
+				if c.getBonusType(-1) == -1 and self.bonusFits(b, c, c.getTerrainType(), c.getPlotType(), c.getFeatureType(),
+						self.level >= LEVEL_STRONG):
 					self.capital.setBonusType(b)
 					self.count("resources")
 					self.note("capital on %s" % gc.getBonusInfo(b).getType())

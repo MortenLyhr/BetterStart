@@ -37,7 +37,7 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
     land.
   - More food for cities 4–6.
   - No more than 2 of the same resource are placed within 8 plots, so the food varies.
-  - Rice goes next to fresh water, except 1 time in 4.
+  - Rice goes next to fresh water (a river or a lake), except 1 time in 4.
 - **Close by, outside the capital's fat cross** (for city 2 or 3): copper or horses,
   iron, 1–2 early happiness resources (ivory, fur, gold, gems, silver) and stone or
   marble on a hill. They go in the directions that have the fewest resources.
@@ -48,7 +48,7 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
 
 Every goal is soft and left partly to chance. The level decides how often each goal is
 met, so Light changes 6–19 plots and Strong 41–56. It uses what is already there first,
-and a resource is only placed where the game's own rules allow it (`canHaveBonus`).
+and a resource is only placed where the game's own rules allow it (see Notes).
 Other civilizations' starting areas (3 plots around their start) are never touched.
 All randomness comes from the game's synchronised random number generator, so the same
 map seed gives the same result.
@@ -106,9 +106,10 @@ submission.
   rivers redraw as they are set.
 - Rivers are drawn edge by edge with `setNOfRiver`/`setWOfRiver` and flow directions,
   and get a new river ID.
-- Many food and strategic resources (corn, wheat, cows, rice, copper, iron, stone, ...)
-  can't be placed next to a river under the game's rules. They go a plot away from the
-  river instead, and rice by a lake when there is one.
+- Resources are placed by the game's own rules (`canHaveBonus`: terrain, hills, latitude,
+  area size) with one exception: `bNoRiverSide` is ignored. That flag only keeps the
+  map generator from putting corn, rice, wheat, cows, iron and so on by rivers. In play
+  they work there as anywhere, and the World Builder places them so too.
 - Tested on OpenCiv4 (Python 2.7) with BUG 4.4 + BULL 1.2. The Python avoids every
   construct newer than 2.4 (`with`, `x if c else y`, set literals, `any`/`all`) and uses
   only functions from the stock 3.19 SDK. It has not yet been run in the original game.
