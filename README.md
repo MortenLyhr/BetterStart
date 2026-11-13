@@ -78,6 +78,10 @@ For the original game under Wine (Sikarugir), the BUG Mod folder is
 
 To uninstall, remove those two lines and the four files.
 
+BUFFY (the Hall of Fame build of BUG) has the same layout, so the same steps work for
+`Mods/BUFFY-3.19.005`. Games played with it are then no longer valid for Hall of Fame
+submission.
+
 ## Notes
 
 - Areas are recalculated the way the World Builder does it: `setPlotType(..., True, True)`
