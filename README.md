@@ -1,0 +1,97 @@
+# BetterStart
+
+A BUG 4.4 module for Civilization IV: Beyond the Sword 3.19. When a new game begins,
+it reshapes your starting area into a good, but not perfect, start: what a player
+would otherwise do by hand in the World Builder.
+
+It works with BUG 4.4 alone or with BULL. It is written for both Python 2.4 (the
+original game) and Python 2.7 (OpenCiv4).
+
+## What it does
+
+When a new game starts (turn 0, before your settler moves), a popup asks:
+**Improve starting position? Off / Light / Normal / Strong**.
+
+- **Capital site.** It scores the plots within 1, 2 or 3 plots of your start (Light,
+  Normal, Strong) and prefers a plains hill on a river, not on the coast, with room on
+  all sides and away from the poles. It never moves you closer to another civilization
+  than the game's starting distance. All your starting units move there. Plots that only
+  the old spot had seen become unexplored again.
+- **The capital's fat cross.** No lake or oasis. The capital becomes a plains hill, and
+  sometimes sits on wine, stone or marble. A river is added past the capital if there
+  isn't one. It flows to the sea or into another river, as rivers do. The fat cross gets
+  3–5 hills, some forest, some flood plains (at most 7), and 2 food resources.
+- **Five more city sites** around the capital: food for cities 2 and 3 (one of them a
+  Great Person site with extra food) and more food for cities 4–6.
+- **Nearby:** copper or horses, iron, 1–2 early happiness resources (ivory, fur, gold,
+  gems, silver) and stone or marble on a hill.
+- **No peaks or plain desert** near the start or the city sites: peaks become hills and
+  desert becomes plains or grassland. Desert with an oasis, flood plains or a resource
+  is kept.
+
+Every goal is soft and left partly to chance. The level decides how often each goal is
+met, so Light changes 5–15 plots and Strong 15–30. It uses what is already there first,
+and a resource is only placed where the game's own rules allow it (`canHaveBonus`).
+Other civilizations' starting areas (3 plots around their start) are never touched.
+All randomness comes from the game's synchronised random number generator, so the same
+map seed gives the same result.
+
+**Options** (BUG options screen, Ctrl+Alt+O, *Better Start* tab):
+- *Improve My Starting Position*: turns the module on or off.
+- *Ask When a Game Begins*: show the popup. If unchecked, the level below is used
+  without asking.
+- *Level*: Off, Light, Normal or Strong.
+
+**Shortcut:** Alt+Ctrl+B shows the popup again. This only works on the first turn,
+before your capital is founded, and only once per game. It is for single player games
+only.
+
+## Installing
+
+The module is four files plus two lines in BUG's `init.xml`.
+
+### macOS / Linux (also for the Wine game's folder)
+
+```bash
+./install.sh "/path/to/Beyond the Sword/Mods/BUG Mod"
+```
+
+The script copies the files and adds the two lines to `Assets/Config/init.xml`. It keeps
+a backup next to it as `init.xml.before-betterstart`. Running it again only refreshes
+the files.
+
+For the original game under Wine (Sikarugir), the BUG Mod folder is
+`.../drive_c/Program Files (x86)/Steam/steamapps/common/Sid Meier's Civilization IV Beyond the Sword/Beyond the Sword/Mods/BUG Mod`.
+
+### By hand (Windows or anywhere)
+
+1. Copy everything under `Assets/` into your `Mods/BUG Mod/Assets/`. That is these files:
+   - `Config/BetterStart.xml`
+   - `Python/Contrib/BetterStart.py`
+   - `Python/BUG/Tabs/BetterStartOptionsTab.py`
+   - `XML/Text/BetterStart_CIV4GameText.xml`
+2. In `Mods/BUG Mod/Assets/Config/init.xml`:
+   - add `<load mod="BetterStart"/>` just before the `<!-- Options Screen -->` comment;
+   - add `<tab module="BetterStartOptionsTab"/>` inside `<screen id="BUGFull">`, before
+     `<tab module="BugSystemOptionsTab"/>`.
+3. Start a new game with the BUG Mod.
+
+To uninstall, remove those two lines and the four files.
+
+## Notes
+
+- Areas are recalculated the way the World Builder does it: `setPlotType(..., True, True)`
+  updates them when land or water changes (a lake filled in). Terrain, features and
+  rivers redraw as they are set.
+- Rivers are drawn edge by edge with `setNOfRiver`/`setWOfRiver` and flow directions,
+  and get a new river ID.
+- Many food and strategic resources (corn, wheat, cows, copper, iron, stone, ...) can't
+  be placed next to a river under the game's rules, so those land beside the river
+  rather than on it.
+- Tested on OpenCiv4 (Python 2.7) with BUG 4.4 + BULL 1.2. The Python avoids every
+  construct newer than 2.4 (`with`, `x if c else y`, set literals, `any`/`all`) and uses
+  only functions from the stock 3.19 SDK. It has not yet been run in the original game.
+
+## License
+
+GPLv2, as BUG.

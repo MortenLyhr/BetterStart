@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!--
+	BetterStart
+	Game Text
+-->
+<Civ4GameText xmlns="http://www.firaxis.com">
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPTTAB_BETTERSTART</Tag>
+		<English>Better Start</English>
+		<French>Better Start</French>
+		<German>Better Start</German>
+		<Italian>Better Start</Italian>
+		<Spanish>Better Start</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPTLABEL_BETTERSTART</Tag>
+		<English>Better Start:</English>
+		<French>Better Start:</French>
+		<German>Better Start:</German>
+		<Italian>Better Start:</Italian>
+		<Spanish>Better Start:</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPTLABEL_BETTERSTARTSHORTCUT</Tag>
+		<English>Alt+Ctrl+B asks again on the first turn, before the capital is founded.</English>
+		<French>Alt+Ctrl+B asks again on the first turn, before the capital is founded.</French>
+		<German>Alt+Ctrl+B asks again on the first turn, before the capital is founded.</German>
+		<Italian>Alt+Ctrl+B asks again on the first turn, before the capital is founded.</Italian>
+		<Spanish>Alt+Ctrl+B asks again on the first turn, before the capital is founded.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__ENABLED_TEXT</Tag>
+		<English>Improve My Starting Position</English>
+		<French>Improve My Starting Position</French>
+		<German>Improve My Starting Position</German>
+		<Italian>Improve My Starting Position</Italian>
+		<Spanish>Improve My Starting Position</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__ENABLED_HOVER</Tag>
+		<English>When checked, your starting area can be reshaped when a new game begins: a capital site on a plains hill by a river, food, hills and forests, and the early resources close by.</English>
+		<French>When checked, your starting area can be reshaped when a new game begins: a capital site on a plains hill by a river, food, hills and forests, and the early resources close by.</French>
+		<German>When checked, your starting area can be reshaped when a new game begins: a capital site on a plains hill by a river, food, hills and forests, and the early resources close by.</German>
+		<Italian>When checked, your starting area can be reshaped when a new game begins: a capital site on a plains hill by a river, food, hills and forests, and the early resources close by.</Italian>
+		<Spanish>When checked, your starting area can be reshaped when a new game begins: a capital site on a plains hill by a river, food, hills and forests, and the early resources close by.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__ASKATSTART_TEXT</Tag>
+		<English>Ask When a Game Begins</English>
+		<French>Ask When a Game Begins</French>
+		<German>Ask When a Game Begins</German>
+		<Italian>Ask When a Game Begins</Italian>
+		<Spanish>Ask When a Game Begins</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__ASKATSTART_HOVER</Tag>
+		<English>When checked, a popup asks how much to improve the start. When not checked, the level below is used without asking.</English>
+		<French>When checked, a popup asks how much to improve the start. When not checked, the level below is used without asking.</French>
+		<German>When checked, a popup asks how much to improve the start. When not checked, the level below is used without asking.</German>
+		<Italian>When checked, a popup asks how much to improve the start. When not checked, the level below is used without asking.</Italian>
+		<Spanish>When checked, a popup asks how much to improve the start. When not checked, the level below is used without asking.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__LEVEL_TEXT</Tag>
+		<English>Level</English>
+		<French>Level</French>
+		<German>Level</German>
+		<Italian>Level</Italian>
+		<Spanish>Level</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__LEVEL_HOVER</Tag>
+		<English>How much the start is improved: Light changes little, Strong meets most goals. Every goal is still left to chance, so no two starts are the same.</English>
+		<French>How much the start is improved: Light changes little, Strong meets most goals. Every goal is still left to chance, so no two starts are the same.</French>
+		<German>How much the start is improved: Light changes little, Strong meets most goals. Every goal is still left to chance, so no two starts are the same.</German>
+		<Italian>How much the start is improved: Light changes little, Strong meets most goals. Every goal is still left to chance, so no two starts are the same.</Italian>
+		<Spanish>How much the start is improved: Light changes little, Strong meets most goals. Every goal is still left to chance, so no two starts are the same.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BUG_OPT_BETTERSTART__LEVEL_LIST</Tag>
+		<English>Off|Light|Normal|Strong</English>
+		<French>Off|Light|Normal|Strong</French>
+		<German>Off|Light|Normal|Strong</German>
+		<Italian>Off|Light|Normal|Strong</Italian>
+		<Spanish>Off|Light|Normal|Strong</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_POPUP_HEADER</Tag>
+		<English>Better Start</English>
+		<French>Better Start</French>
+		<German>Better Start</German>
+		<Italian>Better Start</Italian>
+		<Spanish>Better Start</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_POPUP_BODY</Tag>
+		<English>Improve your starting position?[NEWLINE][NEWLINE]Light changes little; Normal gives a good start; Strong meets most goals. Your settler may move a few plots.</English>
+		<French>Improve your starting position?[NEWLINE][NEWLINE]Light changes little; Normal gives a good start; Strong meets most goals. Your settler may move a few plots.</French>
+		<German>Improve your starting position?[NEWLINE][NEWLINE]Light changes little; Normal gives a good start; Strong meets most goals. Your settler may move a few plots.</German>
+		<Italian>Improve your starting position?[NEWLINE][NEWLINE]Light changes little; Normal gives a good start; Strong meets most goals. Your settler may move a few plots.</Italian>
+		<Spanish>Improve your starting position?[NEWLINE][NEWLINE]Light changes little; Normal gives a good start; Strong meets most goals. Your settler may move a few plots.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_POPUP_DEFAULT</Tag>
+		<English>Your usual choice: %s1</English>
+		<French>Your usual choice: %s1</French>
+		<German>Your usual choice: %s1</German>
+		<Italian>Your usual choice: %s1</Italian>
+		<Spanish>Your usual choice: %s1</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_DONE</Tag>
+		<English>Better Start (%s1): %s2</English>
+		<French>Better Start (%s1): %s2</French>
+		<German>Better Start (%s1): %s2</German>
+		<Italian>Better Start (%s1): %s2</Italian>
+		<Spanish>Better Start (%s1): %s2</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_TOO_LATE</Tag>
+		<English>Better Start works only on the first turn, before your capital is founded, and only once.</English>
+		<French>Better Start works only on the first turn, before your capital is founded, and only once.</French>
+		<German>Better Start works only on the first turn, before your capital is founded, and only once.</German>
+		<Italian>Better Start works only on the first turn, before your capital is founded, and only once.</Italian>
+		<Spanish>Better Start works only on the first turn, before your capital is founded, and only once.</Spanish>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_BETTERSTART_NOT_MULTIPLAYER</Tag>
+		<English>Better Start is for single player games only.</English>
+		<French>Better Start is for single player games only.</French>
+		<German>Better Start is for single player games only.</German>
+		<Italian>Better Start is for single player games only.</Italian>
+		<Spanish>Better Start is for single player games only.</Spanish>
+	</TEXT>
+</Civ4GameText>

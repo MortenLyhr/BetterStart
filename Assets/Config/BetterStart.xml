@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!--
+	BetterStart
+
+	Reshapes your starting area into a good, but not perfect, start
+	when a new game begins.
+-->
+<mod id="BetterStart"
+	 module="BetterStart"
+	 name="BetterStart"
+	 author="BetterStart"
+	 version="1.0"
+	 date="11/13/2026">
+
+	<options id="BetterStart" file="BetterStart.ini">
+		<section id="BetterStart">
+			<option id="Enabled" key="Enabled"
+					type="boolean" default="True"/>
+			<option id="AskAtStart" key="Ask At Start"
+					type="boolean" default="True"/>
+			<list   id="Level" key="Level"
+					type="int" default="2" listType="string">
+				<choice id="Off"/>
+				<choice id="Light"/>
+				<choice id="Normal"/>
+				<choice id="Strong"/>
+			</list>
+		</section>
+	</options>
+
+	<init/>
+	<events module="BetterStart" class="BetterStartEvents"/>
+	<shortcut key="Alt Ctrl B" function="doAsk"/>
+
+</mod>
