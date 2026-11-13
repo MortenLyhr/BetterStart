@@ -46,12 +46,19 @@ P_RIVER = (0, 45, 85, 100)    # a river past the capital
 P_HILL_CAPITAL = (0, 55, 85, 100)
 P_PLAINS_CAPITAL = (0, 55, 85, 100)
 P_CENTER_BONUS = (0, 10, 25, 40)
-P_FIX_FAR = (0, 45, 85, 100)  # peaks and plain desert outside the capital's fat cross
-HILLS_TARGET = ((0, 0), (2, 3), (3, 4), (3, 5))
-FOREST_TARGET = ((0, 0), (2, 2), (2, 3), (3, 4))
+P_FIX_FAR = (0, 50, 90, 100)  # peaks and plain desert outside the capital's fat cross
+FIX_RADIUS = (0, 5, 6, 8)     # ... within this many plots of the capital (and the city sites)
+PRODUCTION_TARGET = ((0, 0), (2, 3), (3, 4), (3, 4))  # hills and mine resources in the capital's fat cross
+PRODUCTION_MAX = (0, 6, 5, 4)  # bare hills beyond this are flattened (Normal and Strong)
+DRY_TILES_MAX = (0, 10, 7, 4)  # capital tiles not beside a river; more get a tributary
+TRIBUTARIES = (0, 1, 2, 3)
+P_COVER_BARE = (0, 40, 90, 100)  # bare capital tiles become river grassland or forest
+P_MOVE_ELEPHANTS = (0, 50, 100, 100)
 NEW_FLOOD_PLAINS = ((0, 0), (0, 0), (0, 2), (1, 3))
 FOOD_CAPITAL = ((0, 0), (1, 2), (2, 2), (2, 3))
 MAX_FLOOD_PLAINS = 7
+MAX_SAME_BONUS = 2  # of one resource within VARIETY_RADIUS of the capital, placed ones included
+VARIETY_RADIUS = 8
 
 FAT_CROSS = []
 for _dx in range(-2, 3):
@@ -211,6 +218,10 @@ class Shaper:
 		self.STONE_MARBLE = self.bonuses(("BONUS_STONE", "BONUS_MARBLE"))
 		self.CENTER = self.bonuses(("BONUS_WINE", "BONUS_MARBLE", "BONUS_STONE", "BONUS_IVORY"))
 		self.HILL_EXTRA = self.bonuses(("BONUS_GOLD", "BONUS_PIG"))
+		self.IVORY = info("BONUS_IVORY")
+		# worked with a mine: they count as production tiles, as hills do
+		self.MINE = self.bonuses(("BONUS_IRON", "BONUS_COPPER", "BONUS_STONE", "BONUS_MARBLE", "BONUS_GOLD",
+			"BONUS_SILVER", "BONUS_GEMS", "BONUS_COAL", "BONUS_ALUMINUM", "BONUS_URANIUM"))
 
 	def bonuses(self, types):
 		result = []
@@ -228,7 +239,8 @@ class Shaper:
 		self.changes[what] = self.changes.get(what, 0) + n
 
 	def summary(self):
-		order = ("moved", "river", "hills", "forests", "flood plains", "peaks", "desert", "lakes", "food", "resources")
+		order = ("moved", "river", "hills", "hills flattened", "forests", "grassland", "flood plains", "peaks", "desert",
+			"lakes", "food", "resources", "elephants moved")
 		parts = []
 		for k in order:
 			if self.changes.get(k):
@@ -349,11 +361,13 @@ class Shaper:
 		self.clearCapitalWater()
 		self.shapeCapitalPlot()
 		self.addRiver()
+		self.addTributaries()
 		self.fixPeaksAndDesert()
+		self.moveElephants()
 		self.shapeHills()
-		self.shapeForests()
-		self.shapeFloodPlains()
 		self.placeResources()
+		self.shapeFloodPlains()
+		self.coverBareTiles()
 		self.moveUnits()
 		self.finish()
 
@@ -418,6 +432,8 @@ class Shaper:
 			score += 30
 		elif p.isFreshWater():
 			score += 8
+		if p.getBonusType(-1) == self.IVORY:
+			score += 16  # settling on the elephants: happiness and a production tile in the centre
 		if p.isHills():
 			score += 12
 			if p.getTerrainType() == self.PLAINS:
@@ -518,6 +534,12 @@ class Shaper:
 		for s in self.sites:
 			for p in self.fatCross(s.getX(), s.getY()):
 				self.zone[self.key(p)] = p
+		# where peaks and plain desert go: further out
+		self.fixZone = {}
+		for p in self.around(self.cx, self.cy, FIX_RADIUS[self.level]):
+			self.fixZone[self.key(p)] = p
+		for p in self.zone.values():
+			self.fixZone[self.key(p)] = p
 
 	def zonePlots(self):
 		result = []
@@ -552,6 +574,11 @@ class Shaper:
 
 	def shapeCapitalPlot(self):
 		p = self.capital
+		if p.getBonusType(-1) == self.IVORY:
+			if p.getFeatureType() != -1:
+				p.setFeatureType(-1, 0)
+			self.note("capital on the elephants")
+			return
 		if not p.isHills() and self.chance(P_HILL_CAPITAL[self.level]):
 			p.setPlotType(PlotTypes.PLOT_HILLS, True, True)
 			self.count("hills")
@@ -659,17 +686,17 @@ class Shaper:
 		self.count("river", len(path) - 1)
 		self.note("river of %d edges" % (len(path) - 1))
 
-	def downstream(self, start, avoid):
-		"Shortest way from start to the sea, a lake or another river (within 9 plots)."
+	def downstream(self, start, avoid, limit=8, maxDepth=12):
+		"Shortest way from start to the sea, a lake or another river (within limit plots)."
 		previous = {start: None, avoid: avoid}
 		frontier = [start]
 		depth = 0
-		while frontier and depth < 12:
+		while frontier and depth < maxDepth:
 			depth += 1
 			nextFrontier = []
 			for v in frontier:
 				for w in self.shuffled(self.vertexNeighbours(v)):
-					if previous.has_key(w) or self.vertexFar(w, 8):
+					if previous.has_key(w) or self.vertexFar(w, limit):
 						continue
 					if not self.edgeAllowed(v, w):
 						continue
@@ -685,6 +712,57 @@ class Shaper:
 					nextFrontier.append(w)
 			frontier = nextFrontier
 		return None
+
+	def hasRiverEdge(self, p):
+		"A river runs along one of the plot's four sides (what a farmer or a cottage sees)."
+		if p.isNOfRiver() or p.isWOfRiver():
+			return True
+		west = self.plot(p.getX() - 1, p.getY())
+		north = self.plot(p.getX(), p.getY() + 1)
+		return (west is not None and west.isWOfRiver()) or (north is not None and north.isNOfRiver())
+
+	def dryCapitalTiles(self):
+		result = {}
+		for p in self.capitalBFCPlots():
+			if not p.isWater() and not self.hasRiverEdge(p):
+				result[self.key(p)] = p
+		return result
+
+	def addTributaries(self):
+		"Side streams through the capital's fat cross until few of its tiles are dry."
+		if not self.capital.isRiver():
+			return
+		for n in range(TRIBUTARIES[self.level]):
+			dry = self.dryCapitalTiles()
+			if len(dry) <= DRY_TILES_MAX[self.level]:
+				return
+			best = None
+			for a in range(self.cx - 2, self.cx + 4):
+				for b in range(self.cy - 2, self.cy + 4):
+					v = (a, b)
+					if self.vertexTouchesWater(v) or self.vertexOnRiver(v):
+						continue
+					path = self.downstream(v, v, 3, 6)
+					if path is None:
+						continue
+					path = [v] + path
+					wet = {}
+					for i in range(len(path) - 1):
+						for q in self.edgePlots(path[i], path[i + 1]):
+							if q is not None and dry.has_key(self.key(q)):
+								wet[self.key(q)] = True
+					gain = len(wet)
+					if gain < 2:
+						continue
+					score = gain * 10 - len(path) * 2 + self.rand(8)
+					if best is None or score > best[0]:
+						best = (score, path, gain)
+			if best is None:
+				return
+			score, path, gain = best
+			self.drawRiver(path)
+			self.count("river", len(path) - 1)
+			self.note("tributary of %d edges waters %d tiles" % (len(path) - 1, gain))
 
 	def wander(self, start, used, steps):
 		"A few edges from start away from the capital, through dry land not yet used."
@@ -737,7 +815,11 @@ class Shaper:
 	## land
 
 	def fixPeaksAndDesert(self):
-		for p in self.zonePlots():
+		plots = []
+		for p in self.fixZone.values():
+			if self.isFree(p) or (p.getX() == self.ox and p.getY() == self.oy):
+				plots.append(p)
+		for p in plots:
 			inCapital = self.capitalBFC.has_key(self.key(p))
 			if not inCapital and not self.chance(P_FIX_FAR[self.level]):
 				continue
@@ -759,68 +841,88 @@ class Shaper:
 		t = p.getTerrainType()
 		return t == self.GRASS or t == self.PLAINS
 
-	def shapeHills(self):
-		plots = self.capitalBFCPlots()
-		hills = 0
-		extra = 0
-		for p in plots:
-			if p.isHills():
-				hills += 1
-				if p.getBonusType(-1) in self.HILL_EXTRA:
-					extra += 1
-		target = self.between(HILLS_TARGET[self.level]) + min(extra, 2)
-		candidates = []
-		for p in plots:
-			if p.isHills() or p.isPeak() or not self.isGrassOrPlains(p):
-				continue
-			if p.getBonusType(-1) != -1 or p.getFeatureType() == self.FLOOD_PLAINS:
-				continue
-			weight = self.rand(10)
-			if p.getFeatureType() == self.FOREST:
-				weight += 6
-			if self.pdist(p, self.capital) == 2:
-				weight += 3
-			candidates.append((-weight, p))
-		candidates.sort(lambda a, b: cmp(a[0], b[0]))
-		for weight, p in candidates:
-			if hills >= target:
-				break
-			p.setPlotType(PlotTypes.PLOT_HILLS, True, True)
-			hills += 1
-			self.count("hills")
+	def isProduction(self, p):
+		"A tile that will carry a mine: a hill, or a mine resource."
+		return p.isHills() or p.getBonusType(-1) in self.MINE
 
-	def shapeForests(self):
+	def moveElephants(self):
+		"Elephants belong under the capital or outside its fat cross."
+		if self.IVORY < 0 or not self.chance(P_MOVE_ELEPHANTS[self.level]):
+			return
+		ring = []
+		for p in self.around(self.cx, self.cy, 5):
+			if not self.capitalBFC.has_key(self.key(p)) and self.pdist(p, self.capital) >= 3:
+				ring.append(p)
+		for p in self.capitalBFCPlots():
+			if p.getBonusType(-1) == self.IVORY:
+				p.setBonusType(-1)
+				moved = self.place([self.IVORY], ring, "resources", near=p)
+				if moved is None:
+					self.note("elephants at %d,%d removed (no room outside the fat cross)" % (p.getX(), p.getY()))
+				else:
+					self.count("resources", -1)
+					self.count("elephants moved")
+
+	def shapeHills(self):
+		"Three or four production tiles (hills and mine resources) in the capital's fat cross."
 		plots = self.capitalBFCPlots()
-		forests = 0
+		have = 0
 		for p in plots:
-			if p.getFeatureType() == self.FOREST:
-				forests += 1
+			if self.isProduction(p):
+				have += 1
+		target = self.between(PRODUCTION_TARGET[self.level])
+		if have < target:
+			candidates = []
+			for p in plots:
+				if p.isHills() or p.isPeak() or not self.isGrassOrPlains(p):
+					continue
+				if p.getBonusType(-1) != -1 or p.getFeatureType() == self.FLOOD_PLAINS:
+					continue
+				weight = self.rand(10)
+				if p.getFeatureType() == self.FOREST:
+					weight += 6
+				if not self.hasRiverEdge(p):
+					weight += 4  # keep the river tiles for cottages and farms
+				if self.pdist(p, self.capital) == 2:
+					weight += 3
+				candidates.append((-weight, p))
+			candidates.sort(lambda a, b: cmp(a[0], b[0]))
+			for weight, p in candidates:
+				if have >= target:
+					break
+				p.setPlotType(PlotTypes.PLOT_HILLS, True, True)
+				have += 1
+				self.count("hills")
+		elif self.level >= LEVEL_NORMAL and have > PRODUCTION_MAX[self.level]:
+			# too many: flatten bare hills (no resource on them), forest stays
+			for p in self.shuffled(plots):
+				if have <= PRODUCTION_MAX[self.level]:
+					break
+				if p.isHills() and p.getBonusType(-1) == -1:
+					p.setPlotType(PlotTypes.PLOT_LAND, True, True)
+					have -= 1
+					self.count("hills flattened")
+
+	def coverBareTiles(self):
+		"No bare tile in the capital's fat cross: river grassland, or forest."
+		plots = self.capitalBFCPlots()
 		if self.level >= LEVEL_NORMAL:
 			for p in plots:
 				if p.getFeatureType() == self.JUNGLE and p.getBonusType(-1) == -1 and self.chance(50):
 					p.setFeatureType(self.FOREST, 0)
-					forests += 1
 					self.count("forests")
-		target = self.between(FOREST_TARGET[self.level])
-		candidates = []
 		for p in plots:
-			if p.getFeatureType() != -1 or p.getBonusType(-1) != -1 or not self.isGrassOrPlains(p):
+			if p.isWater() or p.isPeak() or p.getBonusType(-1) != -1 or p.getFeatureType() != -1:
 				continue
-			if not p.canHaveFeature(self.FOREST):
+			if not self.chance(P_COVER_BARE[self.level]):
 				continue
-			weight = self.rand(10)
-			if p.isHills():
-				weight += 4
-			if p.isRiver():
-				weight -= 4
-			candidates.append((-weight, p))
-		candidates.sort(lambda a, b: cmp(a[0], b[0]))
-		for weight, p in candidates:
-			if forests >= target:
-				break
-			p.setFeatureType(self.FOREST, 0)
-			forests += 1
-			self.count("forests")
+			if p.isFlatlands() and self.hasRiverEdge(p) and self.isGrassOrPlains(p):
+				if p.getTerrainType() == self.PLAINS:
+					p.setTerrainType(self.GRASS, True, True)
+					self.count("grassland")
+			elif p.canHaveFeature(self.FOREST):
+				p.setFeatureType(self.FOREST, 0)
+				self.count("forests")
 
 	def shapeFloodPlains(self):
 		# desert along a river floods, as the map scripts do it
@@ -881,7 +983,7 @@ class Shaper:
 				return False
 		return True
 
-	def variants(self, p, mustHill):
+	def variants(self, p, mustHill, changeHills=True):
 		"Ways to change a plot for a resource, with what each costs."
 		terrain = p.getTerrainType()
 		plotType = p.getPlotType()
@@ -899,7 +1001,9 @@ class Shaper:
 		if feature == self.FLOOD_PLAINS or feature == self.OASIS:
 			return []
 		plotTypes = [(plotType, 0)]
-		if plotType == PlotTypes.PLOT_HILLS:
+		if not changeHills and not mustHill:
+			pass
+		elif plotType == PlotTypes.PLOT_HILLS:
 			plotTypes.append((PlotTypes.PLOT_LAND, 3))
 		else:
 			plotTypes.append((PlotTypes.PLOT_HILLS, 2))
@@ -912,18 +1016,34 @@ class Shaper:
 					result.append((tc + fc + pc, t, pt, f))
 		return result
 
-	def place(self, kinds, plots, what, mustHill=False, near=None):
+	def bonusCounts(self):
+		"How many of each resource there are around the capital."
+		counts = {}
+		for p in self.around(self.cx, self.cy, VARIETY_RADIUS):
+			b = p.getBonusType(-1)
+			if b != -1:
+				counts[b] = counts.get(b, 0) + 1
+		return counts
+
+	def place(self, kinds, plots, what, mustHill=False, near=None, changeHills=True, flatOnly=False):
 		"Puts one resource of the given kinds on the plot that needs the fewest changes."
 		if near is None:
 			near = self.capital
+		counts = self.bonusCounts()
+		allowed = []
+		for b in kinds:
+			if counts.get(b, 0) < MAX_SAME_BONUS:
+				allowed.append(b)
 		best = None
 		for p in plots:
 			if p.getBonusType(-1) != -1 or p.isPeak() or p.isWater():
 				continue
+			if flatOnly and p.isHills():
+				continue
 			if self.siteKeys.has_key(self.key(p)) or not self.isFree(p):
 				continue
-			for cost, t, pt, f in self.variants(p, mustHill):
-				for b in kinds:
+			for cost, t, pt, f in self.variants(p, mustHill, changeHills):
+				for b in allowed:
 					fits = self.bonusFits(b, p, t, pt, f, False)
 					penalty = 0
 					if not fits and self.level >= LEVEL_STRONG:
@@ -931,7 +1051,8 @@ class Shaper:
 						penalty = 4
 					if not fits:
 						continue
-					score = cost * 10 + penalty + self.pdist(p, near) + self.rand(8)
+					# variety: a kind already around costs more
+					score = cost * 10 + penalty + self.pdist(p, near) + self.rand(8) + 12 * counts.get(b, 0)
 					if best is None or score < best[0]:
 						best = (score, p, b, t, pt, f)
 		if best is None:
@@ -979,7 +1100,8 @@ class Shaper:
 		have = self.countIn(self.fatCross(self.cx, self.cy), self.FOOD)
 		while have < target:
 			if self.chance(pGoal + 10):
-				self.place(self.LAND_FOOD, capitalPlots, "food")
+				# flat land only: a pig or sheep hill would be one production tile too many
+				self.place(self.LAND_FOOD, capitalPlots, "food", changeHills=False, flatOnly=True)
 			have += 1
 
 		# food for cities 2 to 6; one of cities 2 and 3 is a great person site
@@ -999,17 +1121,20 @@ class Shaper:
 			have = self.countIn(plots, self.FOOD)
 			while have < target:
 				if self.chance(pGoal):
-					self.place(self.LAND_FOOD, plots, "food", near=s)
+					self.place(self.LAND_FOOD, plots, "food", near=s, changeHills=False)
 				have += 1
 
+		# close, but outside the capital's fat cross: for city 2 or 3, and the capital keeps
+		# its three or four production tiles
 		near4 = []
 		near5 = []
 		for p in self.around(self.cx, self.cy, 5):
+			if self.capitalBFC.has_key(self.key(p)):
+				continue
 			d = self.pdist(p, self.capital)
-			if d >= 1 and d <= 4:
+			if d <= 4:
 				near4.append(p)
-			if d >= 2:
-				near5.append(p)
+			near5.append(p)
 
 		# copper or horse close
 		if self.countIn(self.around(self.cx, self.cy, 4), self.COPPER_HORSE) == 0 and self.chance(pGoal):
