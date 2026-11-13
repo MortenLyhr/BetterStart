@@ -18,28 +18,36 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
   than the game's starting distance. All your starting units move there. Plots that only
   the old spot had seen become unexplored again.
 - **The capital's fat cross.** No lake or oasis. The capital becomes a plains hill, and
-  sometimes sits on wine, stone or marble. Settling on elephants is welcome too;
-  otherwise elephants move out of the fat cross.
+  sometimes sits on wine, stone or marble. Settling on elephants is welcome too.
+  Otherwise elephants move out of the fat cross, as do the calendar resources (dye,
+  silk, spices, sugar, incense, bananas) and later ones (coal, oil, aluminium, uranium).
   - A river is added past the capital if there isn't one. It flows to the sea or into
     another river, as rivers do. Side streams follow until at most 4 (Strong) to 10
-    (Light) of the capital's tiles are dry.
+    (Light) of the capital's tiles are dry. On Normal and Strong, 1–2 more rivers run
+    through the dry land around the fat cross, for the next cities.
   - Production is 3–4 tiles: hills plus mine resources. On Normal and Strong, bare hills
     beyond that are flattened.
   - There are 2–3 food resources, on flat land only.
-  - No tile is left bare: riverside plains become grassland and the rest get forest.
+  - Flat plains without a resource become grassland. No tile is left bare: the rest
+    get forest.
     There are some flood plains too (at most 7).
-- **Five more city sites** around the capital: food for cities 2 and 3 (one of them a
-  Great Person site with extra food) and more food for cities 4–6. No more than 2 of
-  the same resource are placed within 8 plots, so the food varies.
+- **Five more city sites**, spread around the capital in different directions.
+  - If the coast is within 8 plots, city 2 sits on it with 2–3 seafood. That's the
+    high-food (National Epic) site. Otherwise one of cities 2 and 3 gets extra food on
+    land.
+  - More food for cities 4–6.
+  - No more than 2 of the same resource are placed within 8 plots, so the food varies.
+  - Rice goes next to fresh water, except 1 time in 4.
 - **Close by, outside the capital's fat cross** (for city 2 or 3): copper or horses,
   iron, 1–2 early happiness resources (ivory, fur, gold, gems, silver) and stone or
-  marble on a hill.
+  marble on a hill. They go in the directions that have the fewest resources.
 - **No peaks or plain desert** within 5, 6 or 8 plots (Light, Normal, Strong) or near the
   city sites: peaks become hills and desert becomes plains or grassland. Desert with an
-  oasis, flood plains or a resource is kept.
+  oasis or flood plains is kept. A resource on desert that also grows on plains (iron,
+  stone, gold, ...) gets plains under it.
 
 Every goal is soft and left partly to chance. The level decides how often each goal is
-met, so Light changes 10–17 plots and Strong 26–35. It uses what is already there first,
+met, so Light changes 6–19 plots and Strong 41–56. It uses what is already there first,
 and a resource is only placed where the game's own rules allow it (`canHaveBonus`).
 Other civilizations' starting areas (3 plots around their start) are never touched.
 All randomness comes from the game's synchronised random number generator, so the same
@@ -98,9 +106,9 @@ submission.
   rivers redraw as they are set.
 - Rivers are drawn edge by edge with `setNOfRiver`/`setWOfRiver` and flow directions,
   and get a new river ID.
-- Many food and strategic resources (corn, wheat, cows, copper, iron, stone, ...) can't
-  be placed next to a river under the game's rules, so those land beside the river
-  rather than on it.
+- Many food and strategic resources (corn, wheat, cows, rice, copper, iron, stone, ...)
+  can't be placed next to a river under the game's rules. They go a plot away from the
+  river instead, and rice by a lake when there is one.
 - Tested on OpenCiv4 (Python 2.7) with BUG 4.4 + BULL 1.2. The Python avoids every
   construct newer than 2.4 (`with`, `x if c else y`, set literals, `any`/`all`) and uses
   only functions from the stock 3.19 SDK. It has not yet been run in the original game.
