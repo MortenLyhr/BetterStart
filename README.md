@@ -26,7 +26,8 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
     another river, as rivers do. Side streams follow until at most 4 (Strong) to 10
     (Light) of the capital's tiles are dry. On Normal and Strong, 1–2 more rivers run
     through the dry land around the fat cross, for the next cities.
-  - Production is 3–4 tiles: hills plus mine resources. On Normal and Strong, bare hills
+  - Production is 3–4 tiles: hills plus mine resources. One or two of the hills have no
+    forest, resource hills (gold, iron, copper, ...) first, so a worker can mine at once. On Normal and Strong, bare hills
     beyond that are flattened.
   - There are 1–2 food resources, on flat land only: always one good one (corn, wheat,
     rice or pig), sometimes one more. Any beyond two leave the fat cross.

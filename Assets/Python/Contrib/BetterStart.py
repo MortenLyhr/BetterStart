@@ -52,6 +52,7 @@ PRODUCTION_TARGET = ((0, 0), (2, 3), (3, 4), (3, 4))  # hills and mine resources
 PRODUCTION_MAX = (0, 6, 5, 4)  # bare hills beyond this are flattened (Normal and Strong)
 DRY_TILES_MAX = (0, 10, 7, 4)  # capital tiles not beside a river; more get a tributary
 TRIBUTARIES = (0, 1, 2, 3)
+OPEN_HILLS = ((0, 0), (1, 1), (1, 2), (1, 2))  # capital hills a worker can mine at once
 P_COVER_BARE = (0, 40, 90, 100)  # bare capital tiles become river grassland or forest
 P_MOVE_OUT = (0, 50, 100, 100)  # elephants, calendar and late resources leave the capital's fat cross
 OUTER_RIVERS = (0, 0, 1, 2)     # rivers through the dry land around the capital's fat cross
@@ -261,7 +262,7 @@ class Shaper:
 		self.changes[what] = self.changes.get(what, 0) + n
 
 	def summary(self):
-		order = ("moved", "river", "hills", "hills flattened", "forests", "grassland", "flood plains", "peaks", "desert",
+		order = ("moved", "river", "hills", "hills flattened", "hills cleared", "forests", "grassland", "flood plains", "peaks", "desert",
 			"lakes", "food", "seafood", "resources", "moved out")
 		parts = []
 		for k in order:
@@ -391,6 +392,7 @@ class Shaper:
 		self.placeResources()
 		self.shapeFloodPlains()
 		self.coverBareTiles()
+		self.clearSomeHills()
 		self.shapeSurroundings()
 		self.moveUnits()
 		self.finish()
@@ -1044,6 +1046,39 @@ class Shaper:
 					p.setPlotType(PlotTypes.PLOT_LAND, True, True)
 					have -= 1
 					self.count("hills flattened")
+
+	def clearSomeHills(self):
+		"One or two capital hills without forest or jungle, so a worker can mine at once."
+		plots = self.capitalBFCPlots()
+		target = self.between(OPEN_HILLS[self.level])
+		have = 0
+		wooded = []
+		for p in plots:
+			if not p.isHills():
+				continue
+			f = p.getFeatureType()
+			if f == -1:
+				have += 1
+			elif f == self.FOREST or f == self.JUNGLE:
+				b = p.getBonusType(-1)
+				# a mine resource first (gold, iron, copper, ...), then any other resource
+				if b in self.MINE:
+					rank = 0
+				elif b != -1:
+					rank = 1
+				else:
+					rank = 2
+				wooded.append((rank, self.rand(10), p))
+		wooded.sort()
+		for rank, r, p in wooded:
+			if have >= target:
+				break
+			b = p.getBonusType(-1)
+			if b != -1 and not self.bonusFits(b, p, p.getTerrainType(), p.getPlotType(), -1, True):
+				continue  # the resource needs its forest or jungle (fur, gems, ...)
+			p.setFeatureType(-1, 0)
+			have += 1
+			self.count("hills cleared")
 
 	def coverBareTiles(self):
 		"No bare tile in the capital's fat cross: river grassland, or forest."
