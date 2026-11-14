@@ -262,7 +262,7 @@ class Shaper:
 		self.changes[what] = self.changes.get(what, 0) + n
 
 	def summary(self):
-		order = ("moved", "river", "hills", "hills flattened", "hills cleared", "forests", "grassland", "flood plains", "peaks", "desert",
+		order = ("moved", "river", "hills", "hills flattened", "hills cleared", "jungle cleared", "forests", "grassland", "flood plains", "peaks", "desert",
 			"lakes", "food", "seafood", "resources", "moved out")
 		parts = []
 		for k in order:
@@ -392,6 +392,7 @@ class Shaper:
 		self.placeResources()
 		self.shapeFloodPlains()
 		self.coverBareTiles()
+		self.removeJungle()
 		self.clearSomeHills()
 		self.shapeSurroundings()
 		self.moveUnits()
@@ -662,20 +663,26 @@ class Shaper:
 				self.count("lakes")
 
 	def shapeCapitalPlot(self):
+		"A plains hill without forest or jungle, as far as a resource on it allows."
 		p = self.capital
-		if p.getBonusType(-1) == self.IVORY:
-			if p.getFeatureType() != -1:
-				p.setFeatureType(-1, 0)
+		b = p.getBonusType(-1)
+		if b == self.IVORY:
 			self.note("capital on the elephants")
-			return
-		if not p.isHills() and self.chance(P_HILL_CAPITAL[self.level]):
-			p.setPlotType(PlotTypes.PLOT_HILLS, True, True)
-			self.count("hills")
-		if p.getTerrainType() != self.PLAINS and self.chance(P_PLAINS_CAPITAL[self.level]):
-			if p.getBonusType(-1) == -1 or p.getTerrainType() == self.DESERT:
+		elif not p.isHills() and self.chance(P_HILL_CAPITAL[self.level]):
+			if b == -1 or self.bonusFits(b, p, p.getTerrainType(), PlotTypes.PLOT_HILLS, p.getFeatureType(), True):
+				p.setPlotType(PlotTypes.PLOT_HILLS, True, True)
+				self.count("hills")
+		if b != self.IVORY and p.getTerrainType() != self.PLAINS and self.chance(P_PLAINS_CAPITAL[self.level]):
+			if b == -1 or self.bonusFits(b, p, self.PLAINS, p.getPlotType(), p.getFeatureType(), True):
 				p.setTerrainType(self.PLAINS, True, True)
 		if p.getFeatureType() != -1:
 			p.setFeatureType(-1, 0)
+		# a resource that grew in the jungle or forest just removed: the terrain it grows on in the open
+		if b != -1 and not self.bonusFits(b, p, p.getTerrainType(), p.getPlotType(), -1, True):
+			for t in (self.PLAINS, self.GRASS):
+				if self.bonusFits(b, p, t, p.getPlotType(), -1, True):
+					p.setTerrainType(t, True, True)
+					break
 
 	## rivers
 
@@ -1047,6 +1054,33 @@ class Shaper:
 					have -= 1
 					self.count("hills flattened")
 
+	def removeJungle(self):
+		"""Never jungle in the capital's fat cross: forest where it may grow, else open land.
+		A resource that lives only in jungle (gems, ...) moves out of the fat cross."""
+		ring = None
+		for p in self.fatCross(self.cx, self.cy):
+			if p.getFeatureType() != self.JUNGLE or self.protected.has_key(self.key(p)):
+				continue
+			b = p.getBonusType(-1)
+			t = p.getTerrainType()
+			pt = p.getPlotType()
+			if b != -1 and not self.bonusFits(b, p, t, pt, self.FOREST, True) and not self.bonusFits(b, p, t, pt, -1, True):
+				if ring is None:
+					ring = []
+					for q in self.around(self.cx, self.cy, 6):
+						if not self.capitalBFC.has_key(self.key(q)) and self.pdist(q, self.capital) >= 3:
+							ring.append(q)
+				p.setBonusType(-1)
+				if self.place([b], ring, "moved out", near=p, ignoreVariety=True) is None:
+					self.note("%s at %d,%d removed (it needs jungle)" % (gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
+				b = -1
+			p.setFeatureType(-1, 0)
+			centre = p.getX() == self.cx and p.getY() == self.cy
+			if not centre and (b == -1 or self.bonusFits(b, p, t, pt, self.FOREST, True)) and p.canHaveFeature(self.FOREST):
+				self.addForest(p)
+				self.count("forests")
+			self.count("jungle cleared")
+
 	def clearSomeHills(self):
 		"One or two capital hills without forest or jungle, so a worker can mine at once."
 		plots = self.capitalBFCPlots()
@@ -1083,11 +1117,6 @@ class Shaper:
 	def coverBareTiles(self):
 		"No bare tile in the capital's fat cross: river grassland, or forest."
 		plots = self.capitalBFCPlots()
-		if self.level >= LEVEL_NORMAL:
-			for p in plots:
-				if p.getFeatureType() == self.JUNGLE and p.getBonusType(-1) == -1 and self.chance(50):
-					self.addForest(p)
-					self.count("forests")
 		# flat plains without a resource (forested or not) become grassland
 		for p in plots:
 			if (p.getTerrainType() == self.PLAINS and p.isFlatlands() and p.getBonusType(-1) == -1

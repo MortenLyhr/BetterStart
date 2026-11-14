@@ -18,7 +18,9 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
   than the game's starting distance. The settler moves there. Your other starting units go
   to random plots 1–2 away from it, never onto the settler's own tile, as the game itself
   places them. Plots that only the old spot had seen become unexplored again.
-- **The capital's fat cross.** No lake or oasis. The capital becomes a plains hill, and
+- **The capital's fat cross.** No lake, oasis or jungle (on every level). Jungle
+  becomes forest, or open land where the resource on it can't have forest (rice, pigs,
+  ...). A resource that lives only in jungle (gems, ...) moves out of the fat cross. The capital becomes a plains hill, and
   sometimes sits on wine, stone or marble. Settling on elephants is welcome too.
   Otherwise elephants move out of the fat cross, as do the calendar resources (dye,
   silk, spices, sugar, incense, bananas) and later ones (coal, oil, aluminium, uranium).
