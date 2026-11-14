@@ -5,7 +5,8 @@ it reshapes your starting area into a good, but not perfect, start: what a playe
 would otherwise do by hand in the World Builder.
 
 It works with BUG 4.4 alone or with BULL. It is written for both Python 2.4 (the
-original game) and Python 2.7 (OpenCiv4).
+original game) and Python 2.7 ([OpenCiv4](https://github.com/bssth/openciv4), the
+native engine for macOS and Linux).
 
 ## What it does
 
@@ -129,10 +130,11 @@ submission.
   area size) with one exception: `bNoRiverSide` is ignored. That flag only keeps the
   map generator from putting corn, rice, wheat, cows, iron and so on by rivers. In play
   they work there as anywhere, and the World Builder places them so too.
-- Tested on OpenCiv4 (Python 2.7) with BUG 4.4 + BULL 1.2. The Python avoids every
+- Played in the original game (BtS 3.19 with BUFFY 3.19.005, under Wine on macOS) and
+  tested on OpenCiv4 (Python 2.7) with BUG 4.4 + BULL 1.2. The Python avoids every
   construct newer than 2.4 (`with`, `x if c else y`, set literals, `any`/`all`) and uses
-  only functions from the stock 3.19 SDK. It has not yet been run in the original game.
+  only functions from the stock 3.19 SDK.
 
 ## License
 
-GPLv2, as BUG.
+GPLv2, as BUG. See [LICENSE](LICENSE).
