@@ -1480,33 +1480,69 @@ class Shaper:
 	## units, sight and the map
 
 	def moveUnits(self):
+		"""The settler to the capital site; the other starting units to random plots near it,
+		never on the settler's own tile (as the game scatters a human's starting units)."""
 		self.settler = None
-		if self.cx == self.ox and self.cy == self.oy:
-			return
+		moved = self.cx != self.ox or self.cy != self.oy
 		before = []
-		for p in self.around(self.ox, self.oy, 6):
-			if p.isRevealed(self.team, False):
-				before.append(p)
-		units = []
+		if moved:
+			for p in self.around(self.ox, self.oy, 6):
+				if p.isRevealed(self.team, False):
+					before.append(p)
+		settlers = []
+		others = []
 		unit, it = self.player.firstUnit(False)
 		while unit:
 			# (the game scatters a human's other starting units over the start's fat cross)
 			if not unit.isDead() and self.dist(unit.getX(), unit.getY(), self.ox, self.oy) <= 2:
-				units.append(unit)
+				if unit.isFound():
+					settlers.append(unit)
+				else:
+					others.append(unit)
 			unit, it = self.player.nextUnit(it, False)
-		for unit in units:
-			unit.setXY(self.cx, self.cy, False, True, True)
-		self.settler = None
-		for unit in units:
-			if unit.isFound():
-				self.settler = unit
-				break
+		if settlers:
+			self.settler = settlers[0]
+		if moved:
+			for unit in settlers:
+				unit.setXY(self.cx, self.cy, False, True, True)
+			sx, sy = self.cx, self.cy
+		elif self.settler is not None:
+			sx, sy = self.settler.getX(), self.settler.getY()
+		else:
+			sx, sy = self.ox, self.oy
+		for unit in others:
+			if not moved and (unit.getX() != sx or unit.getY() != sy):
+				continue  # the game already put it apart from the settler
+			spot = self.escortSpot(sx, sy)
+			if spot is not None:
+				unit.setXY(spot.getX(), spot.getY(), False, True, True)
+				self.note("%s at %d,%d, apart from the settler" % (unit.getName(), spot.getX(), spot.getY()))
+			elif moved:
+				unit.setXY(sx, sy, False, True, True)
+		if not moved:
+			return
 		self.player.setStartingPlot(self.capital, True)
 		for p in self.around(self.cx, self.cy, 2):
 			p.setRevealed(self.team, True, False, -1)
 		for p in before:
 			if not p.isVisible(self.team, False) and self.pdist(p, self.capital) > 2:
 				p.setRevealed(self.team, False, False, -1)
+
+	def escortSpot(self, sx, sy):
+		"A random plot of the settler's fat cross, not its own tile, where a unit may stand."
+		home = self.plot(sx, sy)
+		candidates = []
+		for p in self.fatCross(sx, sy):
+			if p.getX() == sx and p.getY() == sy:
+				continue
+			if p.isWater() or p.isPeak() or p.isImpassable() or p.getArea() != home.getArea():
+				continue
+			if not self.isFree(p):
+				continue
+			candidates.append(p)
+		if not candidates:
+			return None
+		return candidates[self.rand(len(candidates))]
 
 	def finish(self):
 		# Areas: setPlotType(..., True, ...) already recalculated them where land and

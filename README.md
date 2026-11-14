@@ -15,8 +15,9 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
 - **Capital site.** It scores the plots within 1, 2 or 3 plots of your start (Light,
   Normal, Strong) and prefers a plains hill on a river, not on the coast, with room on
   all sides and away from the poles. It never moves you closer to another civilization
-  than the game's starting distance. All your starting units move there. Plots that only
-  the old spot had seen become unexplored again.
+  than the game's starting distance. The settler moves there. Your other starting units go
+  to random plots 1–2 away from it, never onto the settler's own tile, as the game itself
+  places them. Plots that only the old spot had seen become unexplored again.
 - **The capital's fat cross.** No lake or oasis. The capital becomes a plains hill, and
   sometimes sits on wine, stone or marble. Settling on elephants is welcome too.
   Otherwise elephants move out of the fat cross, as do the calendar resources (dye,
