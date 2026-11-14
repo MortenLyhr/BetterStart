@@ -49,7 +49,7 @@ P_CENTER_BONUS = (0, 10, 25, 40)
 P_FIX_FAR = (0, 50, 90, 100)  # peaks and plain desert outside the capital's fat cross
 FIX_RADIUS = (0, 5, 6, 8)     # ... within this many plots of the capital (and the city sites)
 PRODUCTION_TARGET = ((0, 0), (2, 3), (3, 4), (3, 4))  # hills and mine resources in the capital's fat cross
-PRODUCTION_MAX = (0, 6, 5, 4)  # bare hills beyond this are flattened (Normal and Strong)
+PRODUCTION_MAX = (0, 6, 4, 4)  # bare hills beyond this are flattened (Normal and Strong)
 DRY_TILES_MAX = (0, 10, 7, 4)  # capital tiles not beside a river; more get a tributary
 TRIBUTARIES = (0, 1, 2, 3)
 OPEN_HILLS = ((0, 0), (1, 1), (1, 2), (1, 2))  # capital hills a worker can mine at once
@@ -61,8 +61,16 @@ SEA_SITE_RADIUS = 8
 P_DRY_RICE = 25                 # rice away from fresh water, percent of the time
 P_GRASS_CAPITAL = (0, 0, 70, 100)  # flat plains without a resource in the capital become grassland
 NEW_FLOOD_PLAINS = ((0, 0), (0, 0), (0, 2), (1, 3))
-FOOD_CAPITAL = ((0, 0), (1, 1), (1, 2), (1, 2))  # one good food, sometimes one more good or medium
+# The capital's two food tiles: a wet grain (corn, rice or wheat by a river or lake) and an
+# animal (cow, pig or sheep; a pig or sheep may be on a hill). With wheat, two flood plains.
+P_CAPITAL_GRAIN = (0, 60, 90, 100)
+P_CAPITAL_ANIMAL = (0, 40, 80, 95)
 CAPITAL_FOOD_MAX = 2            # more than this leaves the capital's fat cross (Normal and Strong)
+WHEAT_FLOOD_PLAINS = 2
+P_CAPITAL_MINE_RESOURCE = (0, 15, 30, 45)  # one capital hill carries gold, silver, copper or iron
+GEMS_LATITUDE = 20              # gems only this near the equator, or where the map has gems
+GEMS_NEAR = 10                  # ... within this many plots
+P_GEMS = 30                     # and then only now and then
 P_COPPER_HORSE = (0, 35, 55, 65)  # strategic resources close by are likely, never certain
 P_IRON = (0, 25, 45, 55)
 P_STONE_MARBLE = (0, 25, 35, 45)
@@ -238,6 +246,11 @@ class Shaper:
 		self.RICE = info("BONUS_RICE")
 		self.SEAFOOD = self.bonuses(("BONUS_FISH", "BONUS_CLAM", "BONUS_CRAB"))
 		self.GOOD_FOOD = self.bonuses(("BONUS_CORN", "BONUS_WHEAT", "BONUS_RICE", "BONUS_PIG"))
+		self.GRAIN = self.bonuses(("BONUS_CORN", "BONUS_RICE", "BONUS_WHEAT"))
+		self.ANIMAL = self.bonuses(("BONUS_COW", "BONUS_PIG", "BONUS_SHEEP"))
+		self.WHEAT = info("BONUS_WHEAT")
+		self.GEMS = info("BONUS_GEMS")
+		self.CAPITAL_MINE = self.bonuses(("BONUS_GOLD", "BONUS_SILVER", "BONUS_COPPER", "BONUS_IRON"))
 		# not for the capital's fat cross: elephants (unless the capital sits on them), the
 		# calendar resources and those of later eras
 		self.MOVE_OUT = self.bonuses(("BONUS_IVORY", "BONUS_DYE", "BONUS_SILK", "BONUS_SPICES", "BONUS_SUGAR",
@@ -262,7 +275,7 @@ class Shaper:
 		self.changes[what] = self.changes.get(what, 0) + n
 
 	def summary(self):
-		order = ("moved", "river", "hills", "hills flattened", "hills cleared", "jungle cleared", "forests", "grassland", "flood plains", "peaks", "desert",
+		order = ("moved", "river", "hills", "hills flattened", "hills cleared", "jungle cleared", "grain watered", "forests", "grassland", "flood plains", "peaks", "desert",
 			"lakes", "food", "seafood", "resources", "moved out")
 		parts = []
 		for k in order:
@@ -388,8 +401,11 @@ class Shaper:
 		self.addOuterRivers()
 		self.fixPeaksAndDesert()
 		self.moveOut()
+		self.placeCapitalFood()
 		self.shapeHills()
+		self.placeCapitalMine()
 		self.placeResources()
+		self.shapeHills()  # again: what was placed since may have tipped the count
 		self.shapeFloodPlains()
 		self.coverBareTiles()
 		self.removeJungle()
@@ -995,8 +1011,9 @@ class Shaper:
 		return t == self.GRASS or t == self.PLAINS
 
 	def isProduction(self, p):
-		"A tile that will carry a mine: a hill, or a mine resource."
-		return p.isHills() or p.getBonusType(-1) in self.MINE
+		"A tile that will carry a mine: a hill (unless it is a food tile, a pig or sheep hill), or a mine resource."
+		b = p.getBonusType(-1)
+		return (p.isHills() and b not in self.FOOD) or b in self.MINE
 
 	def moveOut(self):
 		"Elephants (unless the capital sits on them), calendar and late resources leave the capital's fat cross."
@@ -1241,6 +1258,8 @@ class Shaper:
 		if feature != -1:
 			if not bi.isFeature(feature) or not bi.isFeatureTerrain(terrain):
 				return False
+		elif b == self.GEMS and bi.isFeatureTerrain(terrain):
+			pass  # gems keep well without their jungle (the game itself clears it near starts)
 		elif not bi.isTerrain(terrain):
 			return False
 		if plotType == PlotTypes.PLOT_HILLS:
@@ -1312,7 +1331,7 @@ class Shaper:
 		return counts
 
 	def place(self, kinds, plots, what, mustHill=False, near=None, changeHills=True, flatOnly=False,
-			ignoreVariety=False, spread=False):
+			ignoreVariety=False, spread=False, wet=False):
 		"Puts one resource of the given kinds on the plot that needs the fewest changes."
 		if near is None:
 			near = self.capital
@@ -1330,6 +1349,8 @@ class Shaper:
 			if p.getBonusType(-1) != -1 or p.isPeak() or p.isWater():
 				continue
 			if flatOnly and p.isHills():
+				continue
+			if wet and not p.isFreshWater():
 				continue
 			if self.siteKeys.has_key(self.key(p)) or not self.isFree(p):
 				continue
@@ -1377,30 +1398,139 @@ class Shaper:
 		self.note("%s did not fit at %d,%d" % (gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
 		return None
 
+	def foodRank(self, p):
+		"0 a wet grain, 1 an animal, 2 a dry grain, 3 any other food (deer, ...)."
+		b = p.getBonusType(-1)
+		if b in self.GRAIN:
+			if p.isFreshWater():
+				return 0
+			return 2
+		if b in self.ANIMAL:
+			return 1
+		return 3
+
 	def trimCapitalFood(self):
-		"No more than two food resources in the capital's fat cross: the weakest leave it."
+		"Two food tiles in the capital: the best grain and the best animal stay; a second grain or animal leaves."
 		if self.level < LEVEL_NORMAL:
 			return
 		food = []
 		for p in self.capitalBFCPlots():
-			b = p.getBonusType(-1)
-			if b in self.LAND_FOOD:
-				rank = 1
-				if b in self.GOOD_FOOD:
-					rank = 0
-				food.append((rank, self.rand(10), p))
-		if len(food) <= CAPITAL_FOOD_MAX:
-			return
+			if p.getBonusType(-1) in self.LAND_FOOD:
+				food.append((self.foodRank(p), self.rand(10), p))
 		food.sort()
+		keep = []
+		grain = False
+		animal = False
+		for rank, r, p in food:
+			if len(keep) >= CAPITAL_FOOD_MAX:
+				break
+			b = p.getBonusType(-1)
+			if b in self.GRAIN:
+				if grain:
+					continue
+				grain = True
+			elif b in self.ANIMAL:
+				if animal:
+					continue
+				animal = True
+			keep.append(self.key(p))
+		if len(keep) == len(food):
+			return
 		ring = []
 		for q in self.around(self.cx, self.cy, 6):
 			if not self.capitalBFC.has_key(self.key(q)) and self.pdist(q, self.capital) >= 3:
 				ring.append(q)
-		for rank, r, p in food[CAPITAL_FOOD_MAX:]:
+		for rank, r, p in food:
+			if self.key(p) in keep:
+				continue
 			b = p.getBonusType(-1)
 			p.setBonusType(-1)
 			if self.place([b], ring, "moved out", near=p, ignoreVariety=True, changeHills=False) is None:
 				self.note("%s at %d,%d removed (too much food in the capital)" % (gc.getBonusInfo(b).getType(), p.getX(), p.getY()))
+
+	def placeCapitalFood(self):
+		"A wet grain and an animal in the capital's fat cross; with wheat, two flood plains."
+		plots = self.capitalBFCPlots()
+		self.trimCapitalFood()
+		grains = []
+		animals = 0
+		for p in plots:
+			b = p.getBonusType(-1)
+			if b in self.GRAIN:
+				grains.append(p)
+			elif b in self.ANIMAL:
+				animals += 1
+		wetGrain = None
+		for p in grains:
+			if p.isFreshWater():
+				wetGrain = p
+		if wetGrain is None and self.chance(P_CAPITAL_GRAIN[self.level]):
+			if grains:
+				# a dry grain moves to the water (and back if there is no room there)
+				old = grains[0]
+				b = old.getBonusType(-1)
+				old.setBonusType(-1)
+				wetGrain = self.place([b] + self.GRAIN, plots, "food", changeHills=False, wet=True, ignoreVariety=True)
+				if wetGrain is None:
+					old.setBonusType(b)
+					wetGrain = old
+				else:
+					self.count("food", -1)
+					self.count("grain watered")
+			else:
+				wetGrain = self.place(self.shuffled(self.GRAIN), plots, "food", changeHills=False, wet=True)
+		if animals == 0 and self.chance(P_CAPITAL_ANIMAL[self.level]):
+			self.place(self.shuffled(self.ANIMAL), plots, "food", changeHills=False)
+		if wetGrain is not None and wetGrain.getBonusType(-1) == self.WHEAT:
+			self.addFloodPlains(plots, WHEAT_FLOOD_PLAINS)
+		self.trimCapitalFood()
+
+	def addFloodPlains(self, plots, wanted):
+		have = 0
+		candidates = []
+		for p in plots:
+			if p.getFeatureType() == self.FLOOD_PLAINS:
+				have += 1
+			elif (p.isFlatlands() and self.hasRiverEdge(p) and p.getFeatureType() == -1 and p.getBonusType(-1) == -1
+					and self.isGrassOrPlains(p)):
+				candidates.append(p)
+		for p in self.shuffled(candidates):
+			if have >= wanted:
+				break
+			old = p.getTerrainType()
+			p.setTerrainType(self.DESERT, True, True)
+			if p.canHaveFeature(self.FLOOD_PLAINS):
+				p.setFeatureType(self.FLOOD_PLAINS, 0)
+				have += 1
+				self.count("flood plains")
+			else:
+				p.setTerrainType(old, True, True)
+
+	def gemsAllowed(self):
+		"Gems are rare: only near the equator or where the map already has gems close by."
+		if self.GEMS < 0:
+			return False
+		if self.capital.getLatitude() <= GEMS_LATITUDE:
+			return True
+		for p in self.around(self.cx, self.cy, GEMS_NEAR):
+			if p.getBonusType(-1) == self.GEMS:
+				return True
+		return False
+
+	def placeCapitalMine(self):
+		"Now and then one of the capital's mining hills carries gold, silver, copper or iron (rarely gems)."
+		if not self.chance(P_CAPITAL_MINE_RESOURCE[self.level]):
+			return
+		if self.countIn(self.capitalBFCPlots(), self.MINE) > 0:
+			return
+		kinds = self.shuffled(self.CAPITAL_MINE)
+		if self.gemsAllowed() and self.chance(P_GEMS):
+			kinds = [self.GEMS] + kinds
+		hills = []
+		for p in self.capitalBFCPlots():
+			if p.isHills() and p.getBonusType(-1) == -1:
+				hills.append(p)
+		self.place(kinds, hills, "resources", mustHill=True, changeHills=False)
 
 	def placeSeafood(self, water):
 		counts = self.bonusCounts()
@@ -1451,25 +1581,6 @@ class Shaper:
 					self.count("resources")
 					self.note("capital on %s" % gc.getBonusInfo(b).getType())
 					break
-
-		# food in the capital's fat cross
-		self.trimCapitalFood()
-		target = self.between(FOOD_CAPITAL[self.level])
-		have = self.countIn(self.fatCross(self.cx, self.cy), self.FOOD)
-		haveGood = self.countIn(self.fatCross(self.cx, self.cy), self.GOOD_FOOD)
-		while have < target or haveGood == 0:
-			if self.chance(pGoal + 10):
-				# the first is a good one; flat land only: a pig or sheep hill would be one
-				# production tile too many
-				kinds = self.LAND_FOOD
-				if haveGood == 0:
-					kinds = self.GOOD_FOOD
-				if self.place(kinds, capitalPlots, "food", changeHills=False, flatOnly=True) is not None:
-					haveGood += 1
-			have += 1
-			if have >= target and haveGood == 0:
-				haveGood = -1  # one try for a good one only
-		self.trimCapitalFood()
 
 		# food for cities 2 to 6. A coastal city 2 is the high-food (National Epic) site, with
 		# seafood; without one, one of cities 2 and 3 gets extra food on land.
@@ -1531,7 +1642,10 @@ class Shaper:
 		have = self.countIn(self.around(self.cx, self.cy, 4), self.HAPPY)
 		while have < target:
 			if self.chance(pGoal):
-				self.place(self.shuffled(self.HAPPY), near4, "resources", spread=True)
+				happy = self.shuffled(self.HAPPY)
+				if self.GEMS in happy and not (self.gemsAllowed() and self.chance(P_GEMS)):
+					happy.remove(self.GEMS)
+				self.place(happy, near4, "resources", spread=True)
 			have += 1
 		# stone or marble on a hill
 		haveStone = False

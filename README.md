@@ -18,24 +18,29 @@ When a new game starts (turn 0, before your settler moves), a popup asks:
   than the game's starting distance. The settler moves there. Your other starting units go
   to random plots 1–2 away from it, never onto the settler's own tile, as the game itself
   places them. Plots that only the old spot had seen become unexplored again.
-- **The capital's fat cross.** No lake, oasis or jungle (on every level). Jungle
-  becomes forest, or open land where the resource on it can't have forest (rice, pigs,
-  ...). A resource that lives only in jungle (gems, ...) moves out of the fat cross. The capital becomes a plains hill, and
-  sometimes sits on wine, stone or marble. Settling on elephants is welcome too.
-  Otherwise elephants move out of the fat cross, as do the calendar resources (dye,
-  silk, spices, sugar, incense, bananas) and later ones (coal, oil, aluminium, uranium).
+- **The capital's fat cross.**
+  - No lake, oasis or jungle, on every level. Jungle there can only come from the map
+    where the settler lands. It becomes forest, or open land where the resource on it
+    can't have forest (rice, pigs, gems, ...).
+  - The capital becomes a plains hill, and sometimes sits on wine, stone or marble.
+    Settling on elephants is welcome too. Otherwise elephants move out of the fat cross,
+    as do the calendar resources (dye, silk, spices, sugar, incense, bananas) and later
+    ones (coal, oil, aluminium, uranium). Grain, animals, horses and the mine resources
+    may stay.
   - A river is added past the capital if there isn't one. It flows to the sea or into
     another river, as rivers do. Side streams follow until at most 4 (Strong) to 10
     (Light) of the capital's tiles are dry. On Normal and Strong, 1–2 more rivers run
     through the dry land around the fat cross, for the next cities.
-  - Production is 3–4 tiles: hills plus mine resources. One or two of the hills have no
-    forest, resource hills (gold, iron, copper, ...) first, so a worker can mine at once. On Normal and Strong, bare hills
-    beyond that are flattened.
-  - There are 1–2 food resources, on flat land only: always one good one (corn, wheat,
-    rice or pig), sometimes one more. Any beyond two leave the fat cross.
+  - **Two food tiles**: a wet grain (corn, rice or wheat by a river or lake) and an
+    animal (cow, pig or sheep; a pig or sheep may be on a hill). With wheat, at least
+    two flood plains. A second grain or animal moves out of the fat cross.
+  - **Three or four production tiles**: hills that aren't food tiles, plus mine
+    resources. On Normal and Strong, bare hills beyond that are flattened. Now and then
+    one hill carries gold, silver, copper or iron. Gems are rare: only near the equator
+    or where the map already has gems within 10 plots, and never under forest. One or
+    two hills have no forest, resource hills first, so a worker can mine at once.
   - Flat plains without a resource become grassland. No tile is left bare: the rest
-    get forest.
-    There are some flood plains too (at most 7).
+    get forest. There are some flood plains too (at most 7).
 - **Five more city sites**, spread around the capital in different directions.
   - If the coast is within 8 plots, city 2 sits on it with 2–3 seafood. That's the
     high-food (National Epic) site. Otherwise one of cities 2 and 3 gets extra food on
