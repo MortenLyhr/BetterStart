@@ -138,12 +138,23 @@ def beginPopup(argsList):
 	if default > LEVEL_OFF:
 		body = body + "\n\n" + BugUtil.getText("TXT_KEY_BETTERSTART_POPUP_DEFAULT", (levelName(default),))
 	popup.setBodyString(body)
-	for level in range(LEVEL_OFF, LEVEL_STRONG + 1):
+	# The usual choice first: a popup's first button has the focus (Return picks it), so it
+	# should be the one the player usually wants; the others after it in their order.
+	levels = range(LEVEL_OFF, LEVEL_STRONG + 1)
+	if default > LEVEL_OFF and default in levels:
+		levels = [default] + [l for l in levels if l != default]
+	g_buttonLevels[:] = levels
+	for level in levels:
 		popup.addButton(levelName(level))
 	popup.launch(False, PopupStates.POPUPSTATE_IMMEDIATE)
 
+g_buttonLevels = []   # the level of each of the popup's buttons, in their order
+
 def applyPopup(playerID, userData, popupReturn):
-	level = popupReturn.getButtonClicked()
+	button = popupReturn.getButtonClicked()
+	if button < 0 or button >= len(g_buttonLevels):
+		return
+	level = g_buttonLevels[button]
 	if level > LEVEL_OFF and level <= LEVEL_STRONG and canImprove(False):
 		improve(level)
 
