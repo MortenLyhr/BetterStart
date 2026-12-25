@@ -1743,6 +1743,10 @@ class Shaper:
 			pass
 		self.map.updateFog()
 		self.map.updateMinimapColor()
+		# (the game picked its suggested city places, the blue circles, before the land changed
+		# and the start moved: they would stay on plots that are now unseen)
+		self.player.AI_updateFoundValues(False)
+		CyInterface().setDirty(InterfaceDirtyBits.ColoredPlots_DIRTY_BIT, True)
 		CyInterface().setDirty(InterfaceDirtyBits.GlobeLayer_DIRTY_BIT, True)
 		CyInterface().setDirty(InterfaceDirtyBits.MinimapSection_DIRTY_BIT, True)
 		CyInterface().setDirty(InterfaceDirtyBits.SelectionButtons_DIRTY_BIT, True)
