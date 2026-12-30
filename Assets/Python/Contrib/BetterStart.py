@@ -125,8 +125,7 @@ def startOfGame():
 		return
 	if not canImprove(False):
 		return
-	# deferred: BugData clears its tables during GameStart, and the popup should come after
-	# the game's own start-up popups are queued
+	# deferred so the popup comes after the game's own start-up popups are queued
 	BugUtil.deferCall(beginStart)
 
 def beginStart():
@@ -139,32 +138,39 @@ def beginStart():
 		improveDefault()
 
 
-## Regenerate Map
+## Regenerate Map, and where the done mark is kept
 ##
 ## The game menu's Regenerate Map (CvGame::regenerateMap in the SDK's CvGame.cpp) makes a new
 ## map and new starting units on the first turn, but sends no GameStart, so nothing told this
-## mod, and its done mark was the old map's. What does show it: every unit the player had is
-## gone, as regenerateMap kills them all and makes new ones, and a new unit never gets an old
-## one's id (FFreeListTrashArray::add in the SDK counts its ids up). So the ids of the units
-## at the start are kept, and on the first turn a game update that finds none of them left
-## starts again as on a new game. (The unitCreated event would say it at once, but it is off
-## unless USE_ON_UNIT_CREATED_CALLBACK is set in PythonCallbackDefines.xml.)
+## mod. What does show it: every unit the player had is gone, as regenerateMap kills them all
+## and makes new ones, and a new unit never gets an old one's id (FFreeListTrashArray::add in
+## the SDK counts its ids up). So the ids of the units at the start are kept, and on the first
+## turn a game update that finds none of them left starts again as on a new game. (The
+## unitCreated event would say it at once, but it is off unless USE_ON_UNIT_CREATED_CALLBACK
+## is set in PythonCallbackDefines.xml.)
+##
+## The done mark is in the player's units' script data, not in BugData: the menu shows
+## Regenerate Map only while the game's and every plot's script data is empty
+## (CvDLLButtonPopup::launchMainMenuPopup in the SDK), and BugData writes the game's at the
+## next save (OnPreSave), so a mark there took the button away at the first autosave. A unit's
+## script data is in the save, the menu does not look at it, and regenerateMap's new units
+## come without it.
 
-g_units = None   # the ids looked for; None: not read from the game's data yet, []: none
+UNIT_MARK = "BetterStart"
+
+g_units = None   # the ids looked for; None: not taken from the game yet, []: none
+
+def playerUnits(player):
+	units = []
+	unit, it = player.firstUnit(False)
+	while unit is not None and not unit.isNone():
+		units.append(unit)
+		unit, it = player.nextUnit(it, False)
+	return units
 
 def rememberUnits():
 	global g_units
-	ids = []
-	player = gc.getActivePlayer()
-	unit, it = player.firstUnit(False)
-	while unit is not None and not unit.isNone():
-		ids.append(unit.getID())
-		unit, it = player.nextUnit(it, False)
-	g_units = ids
-	try:
-		BugData.getTable(SD_TABLE)["units"] = ids
-	except:
-		BugUtil.trace("BetterStart - could not store the units")
+	g_units = [unit.getID() for unit in playerUnits(gc.getActivePlayer())]
 
 def isNewMap():
 	global g_units
@@ -173,18 +179,15 @@ def isNewMap():
 	game = gc.getGame()
 	if game.getGameTurn() != game.getStartTurn() or not game.isFinalInitialized():
 		return False
-	if g_units is None:
-		try:
-			g_units = BugData.getTable(SD_TABLE).getValue("units") or []
-		except:
-			g_units = []
-		if not g_units:
-			return False
 	player = gc.getActivePlayer()
 	if player is None or player.isNone() or player.getNumUnits() == 0:
 		return False
-	if player.getNumCities() > 0:
+	if player.getNumCities() > 0 or game.isNetworkMultiPlayer() or game.isPbem() or game.isHotSeat():
 		g_units = []
+		return False
+	if g_units is None:
+		# (a game loaded on its first turn: its units are the start's)
+		rememberUnits()
 		return False
 	for id in g_units:
 		if not player.getUnit(id).isNone():
@@ -192,15 +195,9 @@ def isNewMap():
 	return True
 
 def newMap():
-	"After Regenerate Map: forget the old map's start and start again as on a new game."
+	"After Regenerate Map: the new units carry no done mark; start again as on a new game."
 	global g_units
 	g_units = []
-	try:
-		table = BugData.getTable(SD_TABLE)
-		table["done"] = False
-		table["units"] = []
-	except:
-		BugUtil.trace("BetterStart - could not clear the done flag")
 	startOfGame()
 
 def improveDefault():
@@ -251,18 +248,24 @@ def levelName(level):
 	return str(level)
 
 def isDone():
+	"Whether the active player's start was improved: one of its units carries the mark."
+	player = gc.getActivePlayer()
+	if player is not None and not player.isNone():
+		for unit in playerUnits(player):
+			if unit.getScriptData().startswith(UNIT_MARK):
+				return True
+	# (a save of an earlier Better Start, which kept the mark in BugData; findTable makes no table)
 	try:
-		return BugData.getTable(SD_TABLE).getValue("done")
+		table = BugData.findTable(SD_TABLE)
+		return table is not None and table.hasValue("done") and table.getValue("done")
 	except:
 		return False
 
-def setDone(level):
-	try:
-		table = BugData.getTable(SD_TABLE)
-		table["done"] = True
-		table["level"] = level
-	except:
-		BugUtil.trace("BetterStart - could not store the done flag")
+def setDone(level, playerID):
+	"Marks the player's units (those whose script data is free) as improved at this level."
+	for unit in playerUnits(gc.getPlayer(playerID)):
+		if not unit.getScriptData():
+			unit.setScriptData("%s %d" % (UNIT_MARK, level))
 
 def canImprove(bTell):
 	"True on the first turn of a single player game, before the active player has a city."
@@ -288,7 +291,7 @@ def improve(level, playerID=None):
 		playerID = gc.getGame().getActivePlayer()
 	shaper = Shaper(playerID, level)
 	shaper.run()
-	setDone(level)
+	setDone(level, playerID)
 	if not CyGame().isPitbossHost():
 		try:
 			CyCamera().JustLookAtPlot(gc.getMap().plot(shaper.cx, shaper.cy))
