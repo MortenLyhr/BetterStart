@@ -103,19 +103,105 @@ class BetterStartEvents:
 		global g_eventMgr
 		g_eventMgr = eventManager
 		eventManager.addEventHandler("GameStart", self.onGameStart)
+		eventManager.addEventHandler("OnLoad", self.onLoad)
+		eventManager.addEventHandler("gameUpdate", self.onGameUpdate)
 		eventManager.setPopupHandlers(POPUP_EVENT_ID, "BetterStart.Ask", beginPopup, applyPopup)
 
 	def onGameStart(self, argsList):
-		if not options.isEnabled():
-			return
-		if not canImprove(False):
-			return
-		if options.isAskAtStart():
-			# deferred so the popup comes after the game's own start-up popups are queued
-			BugUtil.deferCall(askLevel)
-		elif options.getLevel() > LEVEL_OFF:
-			# deferred too: BugData clears its tables during GameStart
-			BugUtil.deferCall(improveDefault)
+		global g_units
+		g_units = []
+		startOfGame()
+
+	def onLoad(self, argsList):
+		global g_units
+		g_units = None
+
+	def onGameUpdate(self, argsList):
+		if isNewMap():
+			newMap()
+
+def startOfGame():
+	if not options.isEnabled():
+		return
+	if not canImprove(False):
+		return
+	# deferred: BugData clears its tables during GameStart, and the popup should come after
+	# the game's own start-up popups are queued
+	BugUtil.deferCall(beginStart)
+
+def beginStart():
+	if not canImprove(False):
+		return
+	rememberUnits()
+	if options.isAskAtStart():
+		askLevel()
+	elif options.getLevel() > LEVEL_OFF:
+		improveDefault()
+
+
+## Regenerate Map
+##
+## The game menu's Regenerate Map (CvGame::regenerateMap in the SDK's CvGame.cpp) makes a new
+## map and new starting units on the first turn, but sends no GameStart, so nothing told this
+## mod, and its done mark was the old map's. What does show it: every unit the player had is
+## gone, as regenerateMap kills them all and makes new ones, and a new unit never gets an old
+## one's id (FFreeListTrashArray::add in the SDK counts its ids up). So the ids of the units
+## at the start are kept, and on the first turn a game update that finds none of them left
+## starts again as on a new game. (The unitCreated event would say it at once, but it is off
+## unless USE_ON_UNIT_CREATED_CALLBACK is set in PythonCallbackDefines.xml.)
+
+g_units = None   # the ids looked for; None: not read from the game's data yet, []: none
+
+def rememberUnits():
+	global g_units
+	ids = []
+	player = gc.getActivePlayer()
+	unit, it = player.firstUnit(False)
+	while unit is not None and not unit.isNone():
+		ids.append(unit.getID())
+		unit, it = player.nextUnit(it, False)
+	g_units = ids
+	try:
+		BugData.getTable(SD_TABLE)["units"] = ids
+	except:
+		BugUtil.trace("BetterStart - could not store the units")
+
+def isNewMap():
+	global g_units
+	if g_units is not None and len(g_units) == 0:
+		return False
+	game = gc.getGame()
+	if game.getGameTurn() != game.getStartTurn() or not game.isFinalInitialized():
+		return False
+	if g_units is None:
+		try:
+			g_units = BugData.getTable(SD_TABLE).getValue("units") or []
+		except:
+			g_units = []
+		if not g_units:
+			return False
+	player = gc.getActivePlayer()
+	if player is None or player.isNone() or player.getNumUnits() == 0:
+		return False
+	if player.getNumCities() > 0:
+		g_units = []
+		return False
+	for id in g_units:
+		if not player.getUnit(id).isNone():
+			return False
+	return True
+
+def newMap():
+	"After Regenerate Map: forget the old map's start and start again as on a new game."
+	global g_units
+	g_units = []
+	try:
+		table = BugData.getTable(SD_TABLE)
+		table["done"] = False
+		table["units"] = []
+	except:
+		BugUtil.trace("BetterStart - could not clear the done flag")
+	startOfGame()
 
 def improveDefault():
 	if canImprove(False):
